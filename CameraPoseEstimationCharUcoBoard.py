@@ -103,7 +103,6 @@ if __name__=="__main__":
 
             # Get Euler Angles
             pitch, yaw, roll = get_euler_angles(rvec)
-            rx, ry, rz = np.degrees(rvec).flatten()
 
             # Print Output
             output = f"Pitch: {pitch:7.2f} | Yaw: {yaw:7.2f} | Roll: {roll:7.2f}"

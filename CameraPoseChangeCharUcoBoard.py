@@ -21,14 +21,44 @@ def create_board_dictionary():
     board = cv2.aruco.CharucoBoard((SQUARES_VERTICALLY, SQUARES_HORIZONTALLY), SQUARE_LENGTH, MARKER_LENGTH, charuco_dict)
     return charuco_dict,board
 
-def get_pose(detector,image):
+def get_euler_angles(rvec):
+    """Converts a rotation vector to Roll, Pitch, Yaw in degrees."""
+    # 1. Convert rvec to a 3x3 Rotation Matrix
+    R, _ = cv2.Rodrigues(rvec)
+    
+    # 2. Decompose the Matrix into Euler angles (using ZYX convention)
+    # Pitch (rx), Yaw (ry), Roll (rz)
+    sy = np.sqrt(R[0,0] * R[0,0] + R[1,0] * R[1,0])
+    singular = sy < 1e-6
+
+    if not singular:
+        x = np.arctan2(R[2,1], R[2,2]) # Pitch (rotation around X)
+        y = np.arctan2(-R[2,0], sy)    # Yaw (rotation around Y)
+        z = np.arctan2(R[1,0], R[0,0]) # Roll (rotation around Z)
+    else:
+        x = np.arctan2(-R[1,2], R[1,1])
+        y = np.arctan2(-R[2,0], sy)
+        z = 0
+
+    return np.degrees([x, y, z])
+
+def get_pose(detector,image,camera_matrix,dist_coeffs):
     """Detects board and returns rotation (rvec) and translation (tvec)."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     corners, ids, _, _ = detector.detectBoard(gray)
     if ids is not None and len(ids) >= 4:
         obj_pts, img_pts = board.matchImagePoints(corners, ids)
         success, rvec, tvec = cv2.solvePnP(obj_pts, img_pts, camera_matrix, dist_coeffs)
-        return rvec, tvec if success else (None, None)
+        if success:
+            pitch, yaw, roll = get_euler_angles(rvec)
+            output = f"Pitch: {pitch:7.2f} | Yaw: {yaw:7.2f} | Roll: {roll:7.2f}"
+            print("ROTATION (degrees): ",output)
+            tx, ty, tz = tvec.flatten()
+            print(f"\rTRANSLATION (m)   -> X: {tx:7.3f} | Y: {ty:7.3f} | Z: {tz:7.3f}", end="")
+            print("\n\n")
+            return rvec, tvec 
+        else:
+            return None, None
     return None, None
 
 def calculate_relative_pose(rvec1, tvec1, rvec2, tvec2):
@@ -69,8 +99,8 @@ if __name__=="__main__":
     camera_matrix = np.array([[800, 0, 320], [0, 800, 240], [0, 0, 1]], dtype=float)
     dist_coeffs = np.zeros((5, 1))
 
-    rv1, tv1 = get_pose(charuco_detector,img_1)
-    rv2, tv2 = get_pose(charuco_detector,img_2)
+    rv1, tv1 = get_pose(charuco_detector,img_1,camera_matrix,dist_coeffs)
+    rv2, tv2 = get_pose(charuco_detector,img_2,camera_matrix,dist_coeffs)
 
     if rv1 is not None and rv2 is not None:
         rv_rel, tv_rel = calculate_relative_pose(rv1, tv1, rv2, tv2)
