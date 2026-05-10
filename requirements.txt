@@ -1,0 +1,3 @@
+# OpenCV with contrib (includes cv2.aruco / ChArUco). Do not install opencv-python alongside this.
+numpy>=1.21.0
+opencv-contrib-python>=4.8.0
